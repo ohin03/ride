@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GoRide BD | Mohipal Feni ML</title>
+    
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Leaflet & Routing CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --sidebar-blue: #0f172a; /* Premium Dark Blue */
+            --accent-cyan: #00d2ff;
+            --accent-green: #00ff88;
+            --text-white: #f8fafc;
+        }
+
+        body {
+            font-family: 'Inter', 'Hind Siliguri', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            background: #f1f5f9;
+        }
+
+        .app-container {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* Eye-Catching Blue Sidebar */
+        #sidebar {
+            width: 380px;
+            background: var(--sidebar-blue);
+            color: var(--text-white);
+            display: flex;
+            flex-direction: column;
+            padding: 30px 25px;
+            z-index: 1000;
+            box-shadow: 10px 0 30px rgba(0,0,0,0.3);
+            overflow-y: auto;
+        }
+
+        #map {
+            flex-grow: 1;
+            height: 100%;
+        }
+
+        .brand-section h2 {
+            font-weight: 800;
+            letter-spacing: -1px;
+            margin-bottom: 5px;
+            font-size: 28px;
+        }
+
+        .brand-section span { color: var(--accent-cyan); }
+        .tagline { color: #94a3b8; font-size: 13px; margin-bottom: 25px; }
+
+        /* Modern Search Input */
+        .search-group { position: relative; margin-bottom: 25px; }
+        .form-control {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: white !important;
+            border-radius: 12px;
+            padding: 12px 15px;
+        }
+        .form-control:focus {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 0 4px rgba(0, 210, 255, 0.2);
+        }
+        .btn-search {
+            background: var(--accent-cyan);
+            border: none;
+            color: #000;
+            font-weight: 700;
+            border-radius: 10px;
+            padding: 0 20px;
+        }
+
+        /* Vehicle Cards */
+        .v-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 25px;
+        }
+        .v-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .v-card:hover {
+            background: rgba(255, 255, 255, 0.08);
+            transform: translateY(-3px);
+        }
+        .v-card.active {
+            background: linear-gradient(135deg, var(--accent-cyan), #0072ff);
+            border-color: transparent;
+            color: white;
+            box-shadow: 0 10px 20px rgba(0, 114, 255, 0.3);
+        }
+        .v-card i { display: block; font-size: 26px; margin-bottom: 5px; font-style: normal; }
+
+        /* Action Button */
+        .btn-predict {
+            background: linear-gradient(90deg, var(--accent-green), #00cc6e);
+            color: #064e3b;
+            font-weight: 800;
+            border: none;
+            padding: 16px;
+            border-radius: 15px;
+            font-size: 16px;
+            box-shadow: 0 4px 15px rgba(0, 255, 136, 0.3);
+            transition: 0.3s;
+        }
+        .btn-predict:hover { transform: scale(1.02); background: var(--accent-green); }
+
+        /* Result Section */
+        #res-panel {
+            display: none;
+            margin-top: 25px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 20px;
+            text-align: center;
+        }
+        .fare-display { font-size: 36px; font-weight: 800; color: var(--accent-green); margin: 5px 0; }
+        .time-display { 
+            font-size: 24px; 
+            font-weight: 700; 
+            color: var(--accent-cyan); 
+            margin: 15px 0 10px 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .time-icon { font-size: 28px; }
+
+        /* Search List */
+        #search-results {
+            position: absolute; width: 100%; background: #1e293b;
+            border-radius: 12px; list-style: none; padding: 0; margin-top: 5px;
+            z-index: 2000; max-height: 200px; overflow-y: auto; border: 1px solid #334155;
+        }
+        .search-item { padding: 12px 15px; border-bottom: 1px solid #334155; cursor: pointer; font-size: 13px; }
+        .search-item:hover { background: #334155; color: var(--accent-cyan); }
+
+        @media (max-width: 991px) {
+            .app-container { flex-direction: column; }
+            #sidebar { width: 100%; height: auto; border-right: none; }
+            #map { flex-grow: 1; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div id="sidebar">
+        <div class="brand-section">
+            <h2>GoRide <span>BD</span></h2>
+            <div class="tagline">বাংলাদেশ ভিত্তিক স্মার্ট ভাড়া প্রেডিক্টর</div>
+        </div>
+
+        <div class="search-group">
+            <div class="input-group">
+                <input id="search-input" type="text" class="form-control" placeholder="রাস্তা বা মহল্লা সার্চ করুন...">
+                <button class="btn btn-search" onclick="searchPlace()">Search</button>
+            </div>
+            <ul id="search-results"></ul>
+        </div>
+
+        <div class="v-grid">
+            <div class="v-card active" onclick="sel('bike', this)"><i>🏍️</i>Bike</div>
+            <div class="v-card" onclick="sel('cng', this)"><i>🛺</i>CNG Auto</div>
+            <div class="v-card" onclick="sel('car', this)"><i>🚗</i>Own Car</div>
+            <div class="v-card" onclick="sel('bus', this)"><i>🚌</i>Public Bus</div>
+        </div>
+
+        <button class="btn-predict w-100" onclick="calculate()">ভাড়া প্রেডিক্ট করুন</button>
+
+        <div id="res-panel">
+            <div class="small fw-bold text-uppercase text-info mb-1" id="ml-type">ML Prediction</div>
+            <div class="fare-display" id="fare-val">৳ 0</div>
+            <div class="time-display">
+                <span class="time-icon">⏱️</span>
+                <span id="time-val">0 min</span>
+            </div>
+            <div class="d-flex justify-content-between px-2 mt-2 text-muted small">
+                <span id="dist-val">0.00 KM</span>
+                <span id="fuel-val" class="text-white fw-bold"></span>
+            </div>
+        </div>
+
+        <div class="mt-auto text-center pt-4" style="color: #475569; font-size: 11px;">
+            Designed for Bangladesh • ML 
+        </div>
+    </div>
+
+    <div id="map"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+
+<script>
+    // মহিপাল ফেনীর সঠিক অবস্থান
+    const mohipalPos = [23.0159, 91.3976];
+    
+    // ম্যাপ ইনিশিয়ালাইজেশন - কোনো ডিফল্ট মার্কার ছাড়া সরাসরি মহিপাল ফোকাস
+    const map = L.map('map', { zoomControl: false }).setView(mohipalPos, 16);
+    
+    // হাই-ডিটেইল প্রফেশনাল ম্যাপ টাইলস
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+    let control, dist = 0, vehicle = 'bike', start = null;
+
+    function sel(v, el) {
+        document.querySelectorAll('.v-card').forEach(c => c.classList.remove('active'));
+        el.classList.add('active');
+        vehicle = v;
+    }
+
+    function addRoute(from, to) {
+        if (control) map.removeControl(control);
+        control = L.Routing.control({
+            waypoints: [from, to],
+            lineOptions: { styles: [{ color: '#00d2ff', opacity: 0.8, weight: 6 }] },
+            createMarker: (i, wp) => L.marker(wp.latLng, {draggable: true})
+        }).on('routesfound', function(ev) {
+            dist = ev.routes[0].summary.totalDistance / 1000;
+            document.getElementById('dist-val').innerText = dist.toFixed(2) + " KM Distance";
+        }).addTo(map);
+    }
+
+    async function searchPlace() {
+        const query = document.getElementById('search-input').value.trim();
+        const resultsEl = document.getElementById('search-results');
+        if (!query) return;
+
+        resultsEl.innerHTML = '<li class="search-item text-white">খোঁজা হচ্ছে...</li>';
+
+        try {
+            const response = await fetch(`https://nominatim.openstreetmap.org/search?countrycodes=bd&format=jsonv2&q=${encodeURIComponent(query)}&limit=6`);
+            const data = await response.json();
+            resultsEl.innerHTML = '';
+            
+            data.forEach(place => {
+                const li = document.createElement('li');
+                li.className = 'search-item';
+                li.innerText = place.display_name;
+                li.onclick = () => {
+                    const pos = L.latLng(place.lat, place.lon);
+                    if (!start) {
+                        start = pos;
+                        L.marker(pos).addTo(map);
+                    } else {
+                        addRoute(start, pos);
+                        start = null;
+                    }
+                    map.setView(pos, 17);
+                    resultsEl.innerHTML = '';
+                    document.getElementById('search-input').value = place.display_name;
+                };
+                resultsEl.appendChild(li);
+            });
+        } catch (e) {
+            resultsEl.innerHTML = '<li class="search-item text-danger">এরর হয়েছে</li>';
+        }
+    }
+
+    map.on('click', function(e) {
+        if (!start) {
+            start = e.latlng;
+            L.marker(start).addTo(map);
+        } else {
+            addRoute(start, e.latlng);
+            start = null;
+        }
+    });
+
+    async function calculate() {
+        if (dist === 0) return alert("অনুগ্রহ করে আগে রুট সিলেক্ট করুন!");
+        const btn = document.querySelector('.btn-predict');
+        btn.innerText = 'PREDICTING...';
+
+        try {
+            const r = await fetch('http://127.0.0.1:8001/predict', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({distance: dist, vehicle: vehicle})
+            });
+            const data = await r.json();
+            
+            document.getElementById('res-panel').style.display = 'block';
+            document.getElementById('fare-val').innerText = "৳ " + data.fare;
+            document.getElementById('ml-type').innerText = data.type;
+            document.getElementById('fuel-val').innerText = data.fuel_cost ? `ফুয়েল: ৳ ${data.fuel_cost}` : '';
+            
+            // Display travel time
+            const timeMinutes = Math.round(data.time);
+            const hours = Math.floor(timeMinutes / 60);
+            const mins = timeMinutes % 60;
+            const timeStr = hours > 0 ? `${hours}ঘ ${mins}মি` : `${mins} মিনিট`;
+            document.getElementById('time-val').innerText = timeStr;
+        } catch (error) {
+            alert("সার্ভার কানেক্ট করা যাচ্ছে না!");
+        } finally {
+            btn.innerText = 'ভাড়া প্রেডিক্ট করুন';
+        }
+    }
+</script>
+
+</body>
+</html>
